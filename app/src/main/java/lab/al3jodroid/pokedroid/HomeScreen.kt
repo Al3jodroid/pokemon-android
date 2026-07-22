@@ -41,7 +41,7 @@ fun HomeScreen() {
 
                 title = {
                     Text(
-                        "Pokedroid v0.1"
+                        "Pokedroid v0.2"
                     )
                 }
             )
@@ -59,18 +59,28 @@ fun HomeScreen() {
 
 @Composable
 fun HomeContent(viewModel: PokemonViewModel, innerPadding: PaddingValues) {
-    //ready to collect values when the viewModel emit it, here the state its consumed
-    val urlState = viewModel.urlState.collectAsState()
+    // We collect the state emitted by our ViewModel
+    val pokemonState = viewModel.pokemonState.collectAsState()
 
     Column(
         modifier = Modifier
             .padding(innerPadding)
-            .fillMaxWidth()
-            .fillMaxHeight(),
+            .padding(16.dp) // A basic margin so the text doesn't stick to the screen edges
+            .fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
     ) {
-        RenderImage(urlState.value) //access to the value stored in the state for render in UI
+        // We extract the current value of the state
+        val pokemon = pokemonState.value
+
+        if (pokemon != null) {
+            // If the Pokemon exists, we render the image...
+            RenderImage(urlString = pokemon.urlImage)
+            // ...and spit out all the raw information directly in a single text block!
+            Text(text = pokemon.toString())
+        } else {
+            // Initial state before pressing the button
+            Text(text = "Waiting for a Pokemon...")
+        }
     }
 }
 
@@ -87,7 +97,7 @@ fun RenderImage(urlString: String) {
 fun RenderFloatingActionButton(viewModel: PokemonViewModel) {
     FloatingActionButton(
         // onClick = { viewModel.getUrlImageRandom() },  // Classic way to execute code when click its done
-        onClick =  viewModel::getUrlImageSequence, // Definition as reference when clicked
+        onClick =  viewModel::getPokemonSequence, // Definition as reference when clicked
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.secondary
     ) {
