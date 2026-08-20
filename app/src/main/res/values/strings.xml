@@ -1,3 +1,9 @@
 <resources>
-    <string name="app_name">pokedroid</string>
+    <string name="app_name">Pokedroid v0.3</string>
+    <string name="mode_random">Random</string>
+    <string name="desc_fetch_random">Fetch random Pokemon</string>
+    <string name="desc_fetch_next">Fetch next Pokemon</string>
+    <string name="error_title">Oops! Something went wrong</string>
+    <string name="btn_retry">Try Again</string>
+    <string name="key_movements">Key Movements</string>
 </resources>
