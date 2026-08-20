@@ -1,106 +1,145 @@
 package lab.al3jodroid.pokedroid
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import coil3.compose.AsyncImage
 import lab.al3jodroid.pokedroid.ui.PokemonViewModel
+import lab.al3jodroid.pokedroid.ui.components.ErrorScreen
+import lab.al3jodroid.pokedroid.ui.components.LoadingScreen
+import lab.al3jodroid.pokedroid.ui.components.PokemonCard
+import lab.al3jodroid.pokedroid.ui.state.PokemonUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen() {
-    //reference to the viewModel that contains the business logic and emit states for UI
     val viewModel = hiltViewModel<PokemonViewModel>()
+    val isRandomMode by viewModel.isRandomMode.collectAsState()
+
     Scaffold(
         topBar = {
-            CenterAlignedTopAppBar(
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+            // We switch from CenterAlignedTopAppBar to TopAppBar to align the title to the left
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.primary,
                 ),
-
                 title = {
-                    Text(
-                        "Pokedroid v0.2"
-                    )
+                    Text(stringResource(R.string.app_name))
+                },
+                // Now we have plenty of horizontal space for our switch!
+                actions = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(end = 12.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.mode_random),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = isRandomMode,
+                            onCheckedChange = { viewModel.toggleRandomMode() }
+                        )
+                    }
                 }
             )
         },
-        //pass the viewmodel for access to the method required to execute
-        //the count of taps inside of it.
         floatingActionButton = { RenderFloatingActionButton(viewModel) }
-
     ) { innerPadding ->
-        //pass the viewmodel too for access to the value counter that gonna
-        //be rendered in the content of the screen.
         HomeContent(viewModel, innerPadding)
     }
 }
-
+@OptIn(ExperimentalAnimationApi::class) // <-- In case your Compose version requires it
 @Composable
 fun HomeContent(viewModel: PokemonViewModel, innerPadding: PaddingValues) {
-    // We collect the state emitted by our ViewModel
-    val pokemonState = viewModel.pokemonState.collectAsState()
+    // We collect the state using "by" (requires import androidx.compose.runtime.getValue)
+    val state by viewModel.pokemonState.collectAsState()
 
-    Column(
+    Box(
         modifier = Modifier
-            .padding(innerPadding)
-            .padding(16.dp) // A basic margin so the text doesn't stick to the screen edges
-            .fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .fillMaxSize()
+            .padding(innerPadding),
+        contentAlignment = Alignment.Center
     ) {
-        // We extract the current value of the state
-        val pokemon = pokemonState.value
-
-        if (pokemon != null) {
-            // If the Pokemon exists, we render the image...
-            RenderImage(urlString = pokemon.urlImage)
-            // ...and spit out all the raw information directly in a single text block!
-            Text(text = pokemon.toString())
-        } else {
-            // Initial state before pressing the button
-            Text(text = "Waiting for a Pokemon...")
+        // We explicitly pass the generic type <PokemonUiState> to solve the compiler type inference issue
+        AnimatedContent(
+            targetState = state,
+            label = "screen_state_transitions"
+        ) { targetState ->
+            // The compiler now knows exactly which sealed states to evaluate
+            when (targetState) {
+                is PokemonUiState.Loading -> {
+                    LoadingScreen()
+                }
+                is PokemonUiState.Success -> {
+                    PokemonCard(pokemon = targetState.pokemon)
+                }
+                is PokemonUiState.Error -> {
+                    ErrorScreen(
+                        message = targetState.message,
+                        onRetry = { viewModel.getPokemonSequential() }
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-fun RenderImage(urlString: String) {
-    AsyncImage(
-        modifier = Modifier.width(256.dp),
-        model = urlString,
-        contentDescription = "pokemon image!"
-    )
-}
-
-@Composable
 fun RenderFloatingActionButton(viewModel: PokemonViewModel) {
+    //  We collect our random mode state reactively
+    val isRandomMode by viewModel.isRandomMode.collectAsState()
+
     FloatingActionButton(
-        // onClick = { viewModel.getUrlImageRandom() },  // Classic way to execute code when click its done
-        onClick =  viewModel::getPokemonSequence, // Definition as reference when clicked
+        // The click action triggers the correct ViewModel method based on the active mode
+        onClick = {
+            if (isRandomMode) {
+                viewModel.getPokemonRandom()
+            } else {
+                viewModel.getPokemonSequential()
+            }
+        },
         containerColor = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.secondary
     ) {
-        Icon(Icons.Filled.Add, "Small floating action button.")
+        //  Compose dynamically swaps the icon depending on the state value
+        Crossfade(
+            targetState = isRandomMode,
+            label = "fab_icon_transition" // Useful for Compose Layout Inspector debugging
+        ) { targetRandomMode ->
+            Icon(
+                imageVector = if (targetRandomMode) Icons.Filled.Shuffle else Icons.Filled.Add,
+                contentDescription = if (targetRandomMode) stringResource(R.string.desc_fetch_random) else stringResource(R.string.desc_fetch_next)
+            )
+        }
     }
 }
